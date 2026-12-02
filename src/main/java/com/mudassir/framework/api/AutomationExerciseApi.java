@@ -8,6 +8,7 @@ import com.microsoft.playwright.options.FormData;
 import com.microsoft.playwright.options.RequestOptions;
 import com.mudassir.framework.data.TestUser;
 import io.qameta.allure.Step;
+import org.testng.SkipException;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -97,6 +98,9 @@ public class AutomationExerciseApi {
 
     private static final int MAX_ATTEMPTS = 4;
 
+    /** Set when the last response was a bot-protection page; cleared by the next real API response. */
+    private static volatile boolean siteBlocked;
+
     /**
      * The public demo site sometimes answers 502/503/504 ("under heavy load, queue full") before the request is
      * processed. Retry those with a short backoff so a busy third party does not fail the suite; every other
@@ -113,7 +117,8 @@ public class AutomationExerciseApi {
                         } catch (InvocationTargetException e) {
                             throw e.getCause();
                         }
-                        if (!(result instanceof APIResponse r) || !isTransient(r) || attempt == MAX_ATTEMPTS) {
+                        // Once the site is known to be blocking this network, do not burn ~12s of backoff per call.
+                        if (!(result instanceof APIResponse r) || !isTransient(r) || attempt == MAX_ATTEMPTS || siteBlocked) {
                             return result;
                         }
                         Thread.sleep(2000L * attempt);
@@ -135,8 +140,27 @@ public class AutomationExerciseApi {
         }
     }
 
+    /**
+     * True when the third-party site answered with its bot-protection page ("One moment, please...") instead of the API.
+     * That is an environment problem (CI runner IPs get challenged), not a product defect, so tests are skipped, not failed.
+     */
+    private static boolean isBotChallenge(String text) {
+        if (text == null) {
+            return false;
+        }
+        String lower = (text.length() > 2000 ? text.substring(0, 2000) : text).toLowerCase();
+        return lower.contains("<!doctype html") && (lower.contains("one moment, please") || lower.contains("just a moment")
+                || lower.contains("captcha") || lower.contains("access denied"));
+    }
+
     private ApiResult parse(APIResponse response) {
         String text = response.text();
+        if (isBotChallenge(text)) {
+            siteBlocked = true;
+            throw new SkipException("Skipped: the demo site answered with a bot-protection page (HTTP "
+                    + response.status() + "), so the API is unreachable from this network. Not a product failure.");
+        }
+        siteBlocked = false;
         JsonNode body;
         try {
             body = MAPPER.readTree(text);
