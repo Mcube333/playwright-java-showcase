@@ -61,19 +61,7 @@ jobs:
           path: ~/.m2/repository
           key: m2-${{ hashFiles('pom.xml') }}
       - name: Start Toolshop (Docker Compose)
-        run: |
-          cd _toolshop
-          docker compose -f docker-compose.prod.yml up --pull missing -d
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:8091/products >/dev/null && curl -sf http://localhost:4200 >/dev/null; then
-              echo "Toolshop is ready"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Toolshop failed to become ready"
-          docker compose -f docker-compose.prod.yml logs
-          exit 1
+        run: bash scripts/start-toolshop.sh _toolshop
       - name: Run ${{ env.SUITE }} on ${{ matrix.browser }}
         run: |
           docker run --rm --network host --ipc=host \
@@ -88,7 +76,7 @@ jobs:
         if: always()
         run: |
           cd _toolshop
-          docker compose -f docker-compose.prod.yml down -v
+          docker compose -f docker-compose.yml down -v
       - name: Attach self-healing report to Allure
         # Every healed locator is a selector to fix in a page object. Surface them as one entry in the Allure report.
         if: always()
@@ -197,19 +185,7 @@ jobs:
           repository: testsmith-io/practice-software-testing
           path: _toolshop
       - name: Start Toolshop (Docker Compose)
-        run: |
-          cd _toolshop
-          docker compose -f docker-compose.prod.yml up --pull missing -d
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:8091/products >/dev/null && curl -sf http://localhost:4200 >/dev/null; then
-              echo "Toolshop is ready"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Toolshop failed to become ready"
-          docker compose -f docker-compose.prod.yml logs
-          exit 1
+        run: bash scripts/start-toolshop.sh _toolshop
       - name: Build test image
         run: docker compose build tests
       - name: API suite inside the container
@@ -232,7 +208,7 @@ jobs:
         if: always()
         run: |
           docker rm -f pw-server || true
-          cd _toolshop && docker compose -f docker-compose.prod.yml down -v
+          cd _toolshop && docker compose -f docker-compose.yml down -v
 
   report:
     name: Allure report
