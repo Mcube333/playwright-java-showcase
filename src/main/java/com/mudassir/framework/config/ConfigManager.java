@@ -61,6 +61,10 @@ public final class ConfigManager {
         return get("base.url");
     }
 
+    public static String apiUrl() {
+        return get("api.url");
+    }
+
     public static String browser() {
         return get("browser").toLowerCase();
     }

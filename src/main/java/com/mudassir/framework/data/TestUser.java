@@ -1,22 +1,21 @@
 package com.mudassir.framework.data;
 
-/** Synthetic test user. Never put real customer data in this project. */
+/** Synthetic test user for Practice Software Testing (Toolshop). Never put real customer data in this project. */
 public record TestUser(
-        String name,
-        String email,
-        String password,
-        String title,
-        String birthDay,
-        String birthMonth,
-        String birthYear,
         String firstName,
         String lastName,
-        String company,
-        String address1,
-        String address2,
-        String country,
-        String state,
+        String dob,
+        String street,
+        String houseNumber,
         String city,
-        String zipcode,
-        String mobile) {
+        String state,
+        String country,
+        String postalCode,
+        String phone,
+        String email,
+        String password) {
+
+    public String fullName() {
+        return firstName + " " + lastName;
+    }
 }

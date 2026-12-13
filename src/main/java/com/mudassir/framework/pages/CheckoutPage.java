@@ -2,6 +2,7 @@ package com.mudassir.framework.pages;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.mudassir.framework.data.TestUser;
 import io.qameta.allure.Step;
 
 public class CheckoutPage extends BasePage {
@@ -10,18 +11,27 @@ public class CheckoutPage extends BasePage {
         super(page);
     }
 
-    public Locator deliveryAddress() {
-        return page.locator("#address_delivery");
+    @Step("Continue past sign-in step")
+    public CheckoutPage proceedAsLoggedInUser() {
+        page.locator("[data-test='proceed-2']").click();
+        return this;
     }
 
-    public Locator billingAddress() {
-        return page.locator("#address_invoice");
+    public Locator streetInput() {
+        return page.locator("[data-test='street']");
     }
 
-    @Step("Add order comment and place order")
-    public PaymentPage placeOrder(String comment) {
-        page.locator("textarea[name='message']").fill(comment);
-        page.locator("a[href='/payment']").click();
+    public Locator cityInput() {
+        return page.locator("[data-test='city']");
+    }
+
+    @Step("Confirm billing address and proceed to payment")
+    public PaymentPage confirmAddress(TestUser user) {
+        Locator houseNumber = page.locator("[data-test='house_number']");
+        if (houseNumber.isVisible() && houseNumber.inputValue().isBlank()) {
+            houseNumber.fill(user.houseNumber());
+        }
+        page.locator("[data-test='proceed-3']").click();
         return new PaymentPage(page);
     }
 }

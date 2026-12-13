@@ -11,22 +11,34 @@ public class ProductDetailsPage extends BasePage {
     }
 
     public Locator name() {
-        return page.locator(".product-information h2");
+        return page.locator("[data-test='product-name']");
     }
 
     public Locator price() {
-        return page.locator(".product-information span span");
+        return page.locator("[data-test='unit-price']");
     }
 
-    public Locator info() {
-        return page.locator(".product-information");
+    public Locator description() {
+        return page.locator("[data-test='product-description']");
     }
 
-    @Step("Set quantity {quantity} and add to cart")
+    public Locator badges() {
+        return page.locator("span.badge");
+    }
+
+    @Step("Add product to cart")
+    public ProductDetailsPage addToCart() {
+        page.waitForResponse(
+                r -> r.url().contains("/carts") && ("POST".equals(r.request().method()) || "PUT".equals(r.request().method())),
+                () -> page.locator("[data-test='add-to-cart']").click());
+        cartBadge().waitFor();
+        return this;
+    }
+
+    @Step("Set quantity to {quantity} and add to cart")
     public CartPage addToCartWithQuantity(int quantity) {
-        page.locator("#quantity").fill(String.valueOf(quantity));
-        page.locator("button.cart").click();
-        page.locator("#cartModal a[href='/view_cart']").click();
-        return new CartPage(page);
+        page.locator("[data-test='quantity']").fill(String.valueOf(quantity));
+        addToCart();
+        return goToCart();
     }
 }

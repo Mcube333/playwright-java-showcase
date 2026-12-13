@@ -12,60 +12,50 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("API - Account")
 public class AccountApiTest extends BaseApiTest {
 
-    @Test(groups = {"smoke", "api"}, description = "Account lifecycle: create, verify login, read, delete")
+    @Test(groups = {"smoke", "api"}, description = "Account lifecycle: register, login, read profile with JWT")
     public void accountLifecycle() {
         TestUser user = UserFactory.newUser();
 
-        ApiResult created = api().createAccount(user);
-        assertThat(created.responseCode()).isEqualTo(201);
-        assertThat(created.message()).isEqualTo("User created!");
+        ApiResult created = api().register(user);
+        assertThat(created.httpStatus()).isEqualTo(201);
+        assertThat(created.body().path("email").asText()).isEqualTo(user.email());
 
-        try {
-            ApiResult login = api().verifyLogin(user.email(), user.password());
-            assertThat(login.responseCode()).isEqualTo(200);
-            assertThat(login.message()).isEqualTo("User exists!");
+        ApiResult login = api().login(user.email(), user.password());
+        assertThat(login.httpStatus()).isEqualTo(200);
+        String token = login.body().path("access_token").asText();
+        assertThat(token).isNotBlank();
 
-            ApiResult details = api().getUserByEmail(user.email());
-            assertThat(details.responseCode()).isEqualTo(200);
-            assertThat(details.body().path("user").path("email").asText()).isEqualTo(user.email());
-            assertThat(details.body().path("user").path("name").asText()).isEqualTo(user.name());
-        } finally {
-            ApiResult deleted = api().deleteAccount(user.email(), user.password());
-            assertThat(deleted.responseCode()).isEqualTo(200);
-            assertThat(deleted.message()).isEqualTo("Account deleted!");
-        }
-
-        assertThat(api().verifyLogin(user.email(), user.password()).responseCode())
-                .as("login must fail after deletion").isEqualTo(404);
+        ApiResult me = api().getMe(token);
+        assertThat(me.httpStatus()).isEqualTo(200);
+        assertThat(me.body().path("email").asText()).isEqualTo(user.email());
+        assertThat(me.body().path("first_name").asText()).isEqualTo(user.firstName());
+        assertThat(me.body().path("last_name").asText()).isEqualTo(user.lastName());
     }
 
     @Test(groups = {"regression", "api"}, description = "Duplicate email cannot create a second account")
     public void duplicateEmailIsRejected() {
         TestUser user = UserFactory.newUser();
-        assertThat(api().createAccount(user).responseCode()).isEqualTo(201);
-        try {
-            ApiResult duplicate = api().createAccount(user);
-            assertThat(duplicate.responseCode()).isEqualTo(400);
-            assertThat(duplicate.message()).isEqualTo("Email already exists!");
-        } finally {
-            api().deleteAccount(user.email(), user.password());
-        }
+        assertThat(api().register(user).httpStatus()).isEqualTo(201);
+
+        ApiResult duplicate = api().register(user);
+        assertThat(duplicate.httpStatus()).isEqualTo(409);
+        assertThat(duplicate.body().path("email").toString()).contains("already exists");
     }
 
     @Test(groups = {"regression", "api"}, description = "Unknown user cannot log in")
-    public void unknownUserLoginReturns404() {
+    public void unknownUserLoginReturns401() {
         TestUser stranger = UserFactory.newUser();
-        ApiResult result = api().verifyLogin(stranger.email(), stranger.password());
+        ApiResult result = api().login(stranger.email(), stranger.password());
 
-        assertThat(result.responseCode()).isEqualTo(404);
-        assertThat(result.message()).isEqualTo("User not found!");
+        assertThat(result.httpStatus()).isEqualTo(401);
+        assertThat(result.error()).isEqualTo("Unauthorized");
     }
 
-    @Test(groups = {"regression", "api"}, description = "Login without email returns 400")
-    public void loginWithoutEmailIsBadRequest() {
-        ApiResult result = api().verifyLoginWithoutEmail("anything");
+    @Test(groups = {"regression", "api"}, description = "Login without email returns 401")
+    public void loginWithoutEmailIsRejected() {
+        ApiResult result = api().loginWithoutEmail("anything");
 
-        assertThat(result.responseCode()).isEqualTo(400);
-        assertThat(result.message()).contains("email or password parameter is missing");
+        assertThat(result.httpStatus()).isEqualTo(401);
+        assertThat(result.error()).contains("Invalid login request");
     }
 }

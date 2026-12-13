@@ -10,55 +10,49 @@ public class CartPage extends BasePage {
         super(page);
     }
 
-    @Step("Open cart")
+    @Step("Open cart page")
     public CartPage open() {
-        navigate(page, "/view_cart");
+        navigate(page, "/checkout");
         return this;
     }
 
     public Locator rows() {
-        return page.locator("#cart_info_table tbody tr");
+        return page.locator("table tbody tr");
     }
 
     public String nameAt(int row) {
-        return rows().nth(row).locator("td.cart_description h4 a").textContent().trim();
+        return rows().nth(row).locator("[data-test='product-title']").innerText().replace('\u00A0', ' ').trim();
     }
 
     public String priceAt(int row) {
-        return rows().nth(row).locator("td.cart_price p").textContent().trim();
+        return rows().nth(row).locator("[data-test='product-price']").innerText().trim();
     }
 
     public String quantityAt(int row) {
-        return rows().nth(row).locator("td.cart_quantity button").textContent().trim();
+        return rows().nth(row).locator("[data-test='product-quantity']").inputValue();
     }
 
     public String totalAt(int row) {
-        return rows().nth(row).locator("td.cart_total p.cart_total_price").textContent().trim();
+        return rows().nth(row).locator("[data-test='line-price']").innerText().trim();
     }
 
-    public Locator emptyCartMessage() {
-        return page.locator("#empty_cart");
-    }
-
-    @Step("Remove cart row #{row}")
+    @Step("Remove row {row} from cart")
     public CartPage removeRow(int row) {
-        rows().nth(row).locator("a.cart_quantity_delete").click();
+        rows().nth(row).locator("a.btn-danger").click();
         return this;
     }
 
-    @Step("Proceed to checkout (logged in)")
+    @Step("Proceed to checkout")
     public CheckoutPage proceedToCheckout() {
-        page.locator("a.check_out").click();
+        page.locator("[data-test='proceed-1']").click();
         return new CheckoutPage(page);
     }
 
-    @Step("Proceed to checkout as guest")
-    public CartPage proceedToCheckoutAsGuest() {
-        page.locator("a.check_out").click();
-        return this;
+    public Locator loginPromptSubmit() {
+        return page.locator("[data-test='login-submit']");
     }
 
-    public Locator loginPromptModal() {
-        return page.locator("#checkoutModal");
+    public Locator guestCheckoutSubmit() {
+        return page.locator("[data-test='guest-submit']");
     }
 }

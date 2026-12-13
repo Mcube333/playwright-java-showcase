@@ -119,7 +119,7 @@ public final class PlaywrightFactory {
         if (API.get() == null) {
             startPlaywright();
             API.set(PLAYWRIGHT.get().request().newContext(new APIRequest.NewContextOptions()
-                    .setBaseURL(ConfigManager.baseUrl())
+                    .setBaseURL(ConfigManager.apiUrl())
                     .setTimeout(ConfigManager.timeoutMs())));
         }
         return API.get();

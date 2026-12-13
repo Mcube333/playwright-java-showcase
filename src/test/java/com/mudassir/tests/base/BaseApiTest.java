@@ -1,6 +1,6 @@
 package com.mudassir.tests.base;
 
-import com.mudassir.framework.api.AutomationExerciseApi;
+import com.mudassir.framework.api.ToolshopApi;
 import com.mudassir.framework.driver.PlaywrightFactory;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -18,7 +18,7 @@ public abstract class BaseApiTest {
         PlaywrightFactory.quit();
     }
 
-    protected AutomationExerciseApi api() {
-        return new AutomationExerciseApi(PlaywrightFactory.api());
+    protected ToolshopApi api() {
+        return new ToolshopApi(PlaywrightFactory.api());
     }
 }

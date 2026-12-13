@@ -5,12 +5,13 @@ public final class PriceUtils {
     private PriceUtils() {
     }
 
-    /** "Rs. 1,500" -> 1500 */
-    public static int parseRupees(String text) {
-        String digits = text.replaceAll("[^0-9]", "");
-        if (digits.isEmpty()) {
+    /** "$14.15" -> 1415 (cents, for exact integer arithmetic) */
+    public static int parseCents(String text) {
+        String cleaned = text.replaceAll("[^0-9.]", "");
+        if (cleaned.isEmpty()) {
             throw new IllegalArgumentException("No price found in: '" + text + "'");
         }
-        return Integer.parseInt(digits);
+        double value = Double.parseDouble(cleaned);
+        return (int) Math.round(value * 100);
     }
 }

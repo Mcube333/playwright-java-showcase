@@ -1,6 +1,5 @@
 package com.mudassir.tests.ui;
 
-import com.mudassir.framework.data.Card;
 import com.mudassir.framework.data.TestUser;
 import com.mudassir.framework.pages.CartPage;
 import com.mudassir.framework.pages.CheckoutPage;
@@ -20,30 +19,30 @@ public class CheckoutTest extends BaseUiTest {
     @Test(groups = {"smoke", "ui"}, description = "Logged-in user can place an order end to end")
     public void loggedInUserCanPlaceOrder() {
         TestUser user = createUserViaApi(); // API setup, UI verification
-        try {
-            HomePage home = new LoginPage(page()).open().login(user.email(), user.password());
-            assertThat(home.loggedInAs()).containsText(user.name());
+        HomePage home = new LoginPage(page()).open().login(user.email(), user.password());
+        assertThat(home.loggedInAs()).containsText(user.fullName());
 
-            CartPage cart = home.goToProducts().addToCartAndViewCart(0);
-            CheckoutPage checkout = cart.proceedToCheckout();
+        CartPage cart = home.goToProducts()
+                .viewInStockProduct(0)
+                .addToCartWithQuantity(1);
 
-            assertThat(checkout.deliveryAddress()).containsText(user.address1());
-            assertThat(checkout.deliveryAddress()).containsText(user.city());
-            assertThat(checkout.billingAddress()).containsText(user.address1());
+        CheckoutPage checkout = cart.proceedToCheckout().proceedAsLoggedInUser();
+        assertThat(checkout.streetInput()).hasValue(user.street());
+        assertThat(checkout.cityInput()).hasValue(user.city());
 
-            PaymentPage payment = checkout.placeOrder("Automated order - please ignore").pay(Card.dummy());
-            assertThat(payment.orderPlacedHeading()).hasText("Order Placed!");
-        } finally {
-            deleteUserViaApi(user);
-        }
+        PaymentPage payment = checkout.confirmAddress(user).payWithCashOnDelivery();
+        assertThat(payment.paymentSuccessMessage()).containsText("Payment was successful");
+        assertThat(payment.orderConfirmation()).containsText("Thanks for your order!");
     }
 
-    @Test(groups = {"regression", "ui"}, description = "Guest is asked to register or log in at checkout")
+    @Test(groups = {"regression", "ui"}, description = "Guest is prompted to sign in or continue as guest at checkout")
     public void guestIsAskedToLoginAtCheckout() {
-        CartPage cart = new ProductsPage(page()).open().addToCartAndViewCart(0);
-        cart.proceedToCheckoutAsGuest();
+        CartPage cart = new ProductsPage(page()).open()
+                .viewInStockProduct(0)
+                .addToCartWithQuantity(1);
+        cart.proceedToCheckout();
 
-        assertThat(cart.loginPromptModal()).isVisible();
-        assertThat(cart.loginPromptModal()).containsText("Register / Login");
+        assertThat(cart.loginPromptSubmit()).isVisible();
+        assertThat(page().locator("[data-test='register-link']")).isVisible();
     }
 }

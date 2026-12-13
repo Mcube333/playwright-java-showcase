@@ -11,22 +11,17 @@ public final class UserFactory {
     public static TestUser newUser() {
         String id = UUID.randomUUID().toString().substring(0, 8);
         return new TestUser(
-                "QA Demo " + id,
-                "qa.demo." + id + "@example.com",
-                "Pass@" + id,
-                "Mr",
-                "10",
-                "5",
-                "1993",
                 "QA",
-                "Demo",
-                "Demo Corp",
-                "12 Test Street",
-                "Suite " + id,
-                "India",
-                "Karnataka",
-                "Bengaluru",
-                "560001",
-                "0000000000");
+                "Demo" + id,
+                "1993-05-10",
+                "Test Street",
+                "42",
+                "Austin",
+                "TX",
+                "US",
+                "78701",
+                "5551234567",
+                "qa.demo." + id + "@example.com",
+                "Toolshop#" + id + "!9qZ");
     }
 }

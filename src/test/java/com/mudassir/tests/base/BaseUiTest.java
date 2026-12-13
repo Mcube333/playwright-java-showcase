@@ -2,7 +2,7 @@ package com.mudassir.tests.base;
 
 import com.microsoft.playwright.Page;
 import com.mudassir.framework.api.ApiResult;
-import com.mudassir.framework.api.AutomationExerciseApi;
+import com.mudassir.framework.api.ToolshopApi;
 import com.mudassir.framework.config.ConfigManager;
 import com.mudassir.framework.data.TestUser;
 import com.mudassir.framework.data.UserFactory;
@@ -57,21 +57,17 @@ public abstract class BaseUiTest {
         return PlaywrightFactory.page();
     }
 
-    protected AutomationExerciseApi api() {
-        return new AutomationExerciseApi(PlaywrightFactory.api());
+    protected ToolshopApi api() {
+        return new ToolshopApi(PlaywrightFactory.api());
     }
 
     /** Fast, deterministic setup: create the user through the API instead of the UI. */
     protected TestUser createUserViaApi() {
         TestUser user = UserFactory.newUser();
-        ApiResult result = api().createAccount(user);
-        if (result.responseCode() != 201) {
-            throw new IllegalStateException("Test setup failed, could not create user: " + result.body());
+        ApiResult result = api().register(user);
+        if (result.httpStatus() != 201) {
+            throw new IllegalStateException("Test setup failed, could not create user (" + result.httpStatus() + "): " + result.body());
         }
         return user;
-    }
-
-    protected void deleteUserViaApi(TestUser user) {
-        api().deleteAccount(user.email(), user.password());
     }
 }

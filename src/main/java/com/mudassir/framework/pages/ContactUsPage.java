@@ -12,25 +12,28 @@ public class ContactUsPage extends BasePage {
         super(page);
     }
 
-    @Step("Open contact us page")
+    @Step("Open contact page")
     public ContactUsPage open() {
-        navigate(page, "/contact_us");
+        navigate(page, "/contact");
         return this;
     }
 
-    @Step("Submit contact form with attachment")
-    public ContactUsPage submit(String name, String email, String subject, String message, Path attachment) {
-        page.locator("input[data-qa='name']").fill(name);
-        page.locator("input[data-qa='email']").fill(email);
-        page.locator("input[data-qa='subject']").fill(subject);
-        page.locator("textarea[data-qa='message']").fill(message);
-        page.locator("input[name='upload_file']").setInputFiles(attachment);
-        page.onceDialog(dialog -> dialog.accept()); // site asks a JS confirm before submitting
-        page.locator("input[data-qa='submit-button']").click();
+    @Step("Submit contact form for {email}")
+    public ContactUsPage submit(String firstName, String lastName, String email,
+                                String subject, String message, Path attachment) {
+        page.locator("[data-test='first-name']").fill(firstName);
+        page.locator("[data-test='last-name']").fill(lastName);
+        page.locator("[data-test='email']").fill(email);
+        page.locator("[data-test='subject']").selectOption(subject);
+        page.locator("[data-test='message']").fill(message);
+        if (attachment != null) {
+            page.locator("[data-test='attachment']").setInputFiles(attachment);
+        }
+        page.locator("[data-test='contact-submit']").click();
         return this;
     }
 
     public Locator successMessage() {
-        return page.locator("div.status.alert-success");
+        return page.locator(".alert-success");
     }
 }

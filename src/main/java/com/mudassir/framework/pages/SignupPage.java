@@ -5,47 +5,40 @@ import com.microsoft.playwright.Page;
 import com.mudassir.framework.data.TestUser;
 import io.qameta.allure.Step;
 
-/** "Enter Account Information" form shown after the first signup step. */
 public class SignupPage extends BasePage {
 
     public SignupPage(Page page) {
         super(page);
     }
 
-    public Locator accountInfoHeading() {
-        return page.locator("h2:has-text('Enter Account Information')");
-    }
-
-    @Step("Fill account details and create account")
-    public SignupPage createAccount(TestUser user) {
-        page.locator("Mr".equals(user.title()) ? "#id_gender1" : "#id_gender2").check();
-        page.locator("input[data-qa='password']").fill(user.password());
-        page.locator("select[data-qa='days']").selectOption(user.birthDay());
-        page.locator("select[data-qa='months']").selectOption(user.birthMonth());
-        page.locator("select[data-qa='years']").selectOption(user.birthYear());
-        page.locator("#newsletter").check();
-        page.locator("#optin").check();
-        page.locator("input[data-qa='first_name']").fill(user.firstName());
-        page.locator("input[data-qa='last_name']").fill(user.lastName());
-        page.locator("input[data-qa='company']").fill(user.company());
-        page.locator("input[data-qa='address']").fill(user.address1());
-        page.locator("input[data-qa='address2']").fill(user.address2());
-        page.locator("select[data-qa='country']").selectOption(user.country());
-        page.locator("input[data-qa='state']").fill(user.state());
-        page.locator("input[data-qa='city']").fill(user.city());
-        page.locator("input[data-qa='zipcode']").fill(user.zipcode());
-        page.locator("input[data-qa='mobile_number']").fill(user.mobile());
-        page.locator("button[data-qa='create-account']").click();
+    @Step("Open registration page")
+    public SignupPage open() {
+        navigate(page, "/auth/register");
         return this;
     }
 
-    public Locator accountCreatedHeading() {
-        return page.locator("h2[data-qa='account-created']");
+    @Step("Register account for {user.email}")
+    public LoginPage register(TestUser user) {
+        page.locator("[data-test='first-name']").fill(user.firstName());
+        page.locator("[data-test='last-name']").fill(user.lastName());
+        page.locator("[data-test='dob']").fill(user.dob());
+        page.locator("[data-test='country']").selectOption(user.country());
+        page.locator("[data-test='postal_code']").fill(user.postalCode());
+        Locator houseNumber = page.locator("[data-test='house_number']");
+        if (houseNumber.isVisible()) {
+            houseNumber.fill(user.houseNumber());
+        }
+        page.locator("[data-test='street']").fill(user.street());
+        page.locator("[data-test='city']").fill(user.city());
+        page.locator("[data-test='state']").fill(user.state());
+        page.locator("[data-test='phone']").fill(user.phone());
+        page.locator("[data-test='email']").fill(user.email());
+        page.locator("[data-test='password']").fill(user.password());
+        page.locator("[data-test='register-submit']").click();
+        return new LoginPage(page);
     }
 
-    @Step("Continue after account creation")
-    public HomePage continueToHome() {
-        page.locator("a[data-qa='continue-button']").click();
-        return new HomePage(page);
+    public Locator registerError() {
+        return page.locator("[data-test='register-error']");
     }
 }

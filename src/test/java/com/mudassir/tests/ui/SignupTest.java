@@ -14,20 +14,15 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 @Feature("Signup")
 public class SignupTest extends BaseUiTest {
 
-    @Test(groups = {"smoke", "ui"}, description = "New user can register through the UI and delete the account")
-    public void newUserCanRegisterAndDeleteAccount() {
+    @Test(groups = {"smoke", "ui"}, description = "New user can register through the UI and log in")
+    public void newUserCanRegisterAndLogin() {
         TestUser user = UserFactory.newUser();
 
-        SignupPage signup = new LoginPage(page()).open().startSignup(user.name(), user.email());
-        assertThat(signup.accountInfoHeading()).isVisible();
+        SignupPage signup = new LoginPage(page()).open().goToRegister();
+        LoginPage loginPage = signup.register(user);
+        assertThat(loginPage.loginButton()).isVisible();
 
-        signup.createAccount(user);
-        assertThat(signup.accountCreatedHeading()).hasText("Account Created!");
-
-        HomePage home = signup.continueToHome();
-        assertThat(home.loggedInAs()).containsText(user.name());
-
-        home.deleteAccount();
-        assertThat(home.accountDeletedHeading()).hasText("Account Deleted!");
+        HomePage home = loginPage.login(user.email(), user.password());
+        assertThat(home.loggedInAs()).containsText(user.fullName());
     }
 }

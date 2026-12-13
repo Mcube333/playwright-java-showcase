@@ -10,47 +10,45 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static com.mudassir.framework.utils.PriceUtils.parseCents;
 
 @Feature("Products & Search")
 public class ProductsTest extends BaseUiTest {
 
-    @Test(groups = {"smoke", "ui"}, description = "Products page lists every product the API returns")
+    @Test(groups = {"smoke", "ui"}, description = "Products page lists the first page of products returned by the API")
     public void productsPageMatchesApiCatalogue() {
         ApiResult apiProducts = api().getAllProducts();
-        int expected = apiProducts.body().path("products").size();
+        int expected = apiProducts.body().path("data").size();
 
         ProductsPage products = new ProductsPage(page()).open();
-        assertThat(products.title()).hasText("All Products");
         assertThat(products.productCards()).hasCount(expected);
     }
 
     @DataProvider(name = "searchTerms", parallel = true)
     public Object[][] searchTerms() {
-        return new Object[][]{{"Top"}, {"Dress"}, {"Jeans"}};
+        return new Object[][]{{"Pliers"}, {"Hammer"}, {"Saw"}};
     }
 
     @Test(dataProvider = "searchTerms", groups = {"regression", "ui"},
             description = "Search shows the same number of results as the search API")
     public void searchResultsMatchApi(String term) {
-        int expected = api().searchProduct(term).body().path("products").size();
+        int expected = api().searchProduct(term).body().path("data").size();
         Assertions.assertThat(expected).as("API results for '%s'", term).isPositive();
 
         ProductsPage products = new ProductsPage(page()).open().search(term);
-        assertThat(products.title()).hasText("Searched Products");
         assertThat(products.productCards()).hasCount(expected);
     }
 
-    @Test(groups = {"regression", "ui"}, description = "Product details page shows name, price and stock info")
+    @Test(groups = {"regression", "ui"}, description = "Product details page shows name, price, category and brand")
     public void productDetailsShowsKeyInformation() {
         ProductsPage products = new ProductsPage(page()).open();
         String listedName = products.nameOf(0);
-        String listedPrice = products.priceOf(0);
+        int listedPriceCents = parseCents(products.priceOf(0));
 
         ProductDetailsPage details = products.viewProduct(0);
         assertThat(details.name()).hasText(listedName);
-        assertThat(details.price()).hasText(listedPrice);
-        assertThat(details.info()).containsText("Category:");
-        assertThat(details.info()).containsText("Availability:");
-        assertThat(details.info()).containsText("Brand:");
+        Assertions.assertThat(parseCents(details.price().innerText())).isEqualTo(listedPriceCents);
+        assertThat(details.description()).isVisible();
+        assertThat(details.badges()).hasCount(2);
     }
 }
