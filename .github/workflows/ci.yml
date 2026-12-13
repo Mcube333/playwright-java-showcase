@@ -39,29 +39,56 @@ jobs:
 
   e2e:
     name: E2E ${{ matrix.browser }}
-    # Firefox/WebKit run against a public demo site that sheds load (503 "queue full"); they report but do not gate.
+    # Firefox/WebKit run as non-gating legs; Chromium gates the build.
     continue-on-error: ${{ matrix.browser != 'chromium' }}
     needs: checks
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright/java:v1.49.0-noble   # browsers preinstalled, no install step
-      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
     env:
-      HOME: /root   # Firefox refuses to start when $HOME is not owned by the running user (container runs as root)
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       SUITE: ${{ (inputs.demo_failure && 'demo-failure') || github.event.inputs.suite || (github.event_name == 'schedule' && 'regression') || 'smoke' }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: testsmith-io/practice-software-testing
+          path: _toolshop
       - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: m2-${{ hashFiles('pom.xml') }}
+      - name: Start Toolshop (Docker Compose)
+        run: |
+          cd _toolshop
+          docker compose -f docker-compose.prod.yml up --pull missing -d
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8091/products >/dev/null && curl -sf http://localhost:4200 >/dev/null; then
+              echo "Toolshop is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Toolshop failed to become ready"
+          docker compose -f docker-compose.prod.yml logs
+          exit 1
       - name: Run ${{ env.SUITE }} on ${{ matrix.browser }}
-        run: mvn -B test -Dsuite=${SUITE} -Dbrowser=${{ matrix.browser }} -Dheadless=true -Dretry.count=3   # the public demo site has long bad spells
+        run: |
+          docker run --rm --network host --ipc=host \
+            -e HOME=/root \
+            -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+            -v "$PWD":/tests \
+            -v "$HOME/.m2/repository":/root/.m2/repository \
+            -w /tests \
+            mcr.microsoft.com/playwright/java:v1.49.0-noble \
+            mvn -B test -Dsuite=${SUITE} -Dbrowser=${{ matrix.browser }} -Dheadless=true -Dretry.count=1 -Dbase.url=http://localhost:4200 -Dapi.url=http://localhost:8091
+      - name: Stop Toolshop
+        if: always()
+        run: |
+          cd _toolshop
+          docker compose -f docker-compose.prod.yml down -v
       - name: Attach self-healing report to Allure
         # Every healed locator is a selector to fix in a page object. Surface them as one entry in the Allure report.
         if: always()
@@ -163,21 +190,49 @@ jobs:
     name: Docker image + remote browser server
     needs: checks
     runs-on: ubuntu-latest
-    env:
-      RETRY_COUNT: "3"   # the public demo site has long bad spells
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: testsmith-io/practice-software-testing
+          path: _toolshop
+      - name: Start Toolshop (Docker Compose)
+        run: |
+          cd _toolshop
+          docker compose -f docker-compose.prod.yml up --pull missing -d
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8091/products >/dev/null && curl -sf http://localhost:4200 >/dev/null; then
+              echo "Toolshop is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Toolshop failed to become ready"
+          docker compose -f docker-compose.prod.yml logs
+          exit 1
       - name: Build test image
         run: docker compose build tests
       - name: API suite inside the container
-        run: SUITE=api docker compose run --rm tests
+        run: |
+          docker run --rm --network host --ipc=host \
+            -v "$PWD/target/allure-results":/tests/target/allure-results \
+            playwright-java-showcase:latest \
+            -Dsuite=api -Dbrowser=chromium -Dheadless=true -Dretry.count=1 -Dbase.url=http://localhost:4200 -Dapi.url=http://localhost:8091
       - name: Smoke suite against the Playwright server container
         run: |
-          SUITE=smoke docker compose --profile remote up \
-            --abort-on-container-exit --exit-code-from tests-remote tests-remote
+          docker run -d --name pw-server --network host --ipc=host \
+            mcr.microsoft.com/playwright:v1.49.0-noble \
+            /bin/sh -c "npx -y playwright@1.49.0 run-server --port 3000 --host 0.0.0.0"
+          docker run --rm --network host --ipc=host \
+            -v "$PWD/target/allure-results":/tests/target/allure-results \
+            -v "$PWD/target/traces":/tests/target/traces \
+            playwright-java-showcase:latest \
+            -Dsuite=smoke -Dbrowser=chromium -Dbrowser.ws=ws://localhost:3000/ -Dretry.count=1 -Dbase.url=http://localhost:4200 -Dapi.url=http://localhost:8091
       - name: Tear down
         if: always()
-        run: docker compose --profile remote down --remove-orphans
+        run: |
+          docker rm -f pw-server || true
+          cd _toolshop && docker compose -f docker-compose.prod.yml down -v
 
   report:
     name: Allure report
