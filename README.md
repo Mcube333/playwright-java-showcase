@@ -114,7 +114,7 @@ src/main/java/com/mudassir/framework
   config/   ConfigManager            env + system property overrides
   driver/   PlaywrightFactory        ThreadLocal sessions, ad blocking, tracing
   pages/    10 page objects          fluent, @Step-annotated for Allure
-  api/      AutomationExerciseApi    Playwright APIRequestContext client
+  api/      ToolshopApi              Playwright APIRequestContext client
   data/     TestUser, UserFactory    unique synthetic users per test
   selfheal/ SelfHealingLocator       heals broken selectors, logs every fix for review
 src/test/java/com/mudassir/tests
